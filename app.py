@@ -17,6 +17,7 @@ from datetime import datetime
 load_dotenv()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 client = Groq(api_key=GROQ_API_KEY)
+DB_PATH = os.getenv("DB_PATH", "factcheck.db")
 
 pwd_context = CryptContext(schemes=["pbkdf2_sha256"], deprecated="auto")
 
@@ -36,7 +37,7 @@ app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 # ==================== DATABASE SETUP ====================
 def init_db():
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     
     c.execute("""CREATE TABLE IF NOT EXISTS users (
@@ -144,7 +145,7 @@ def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
 
 def get_user_by_username(username: str):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, username, email, password_hash, is_admin, is_journalist, is_active FROM users WHERE username = ?", (username,))
     user = c.fetchone()
@@ -152,7 +153,7 @@ def get_user_by_username(username: str):
     return user
 
 def get_user_by_email(email: str):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, username, email, password_hash, is_admin, is_journalist, is_active FROM users WHERE email = ?", (email,))
     user = c.fetchone()
@@ -160,7 +161,7 @@ def get_user_by_email(email: str):
     return user
 
 def get_user_by_id(user_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, username, email, is_admin, is_journalist, is_active, created_at FROM users WHERE id = ?", (user_id,))
     user = c.fetchone()
@@ -168,7 +169,7 @@ def get_user_by_id(user_id: int):
     return user
 
 def get_all_users(search_term=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     if search_term:
         c.execute("""SELECT id, username, email, is_admin, is_journalist, is_active, created_at 
@@ -182,7 +183,7 @@ def get_all_users(search_term=None):
     return users
 
 def create_user(username: str, email: str, password: str, is_journalist: bool = False):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     try:
         c.execute("SELECT id FROM users WHERE username = ? OR email = ?", (username, email))
@@ -202,7 +203,7 @@ def create_user(username: str, email: str, password: str, is_journalist: bool = 
         return None
 
 def promote_to_journalist(user_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE users SET is_journalist = 1 WHERE id = ?", (user_id,))
     conn.commit()
@@ -210,7 +211,7 @@ def promote_to_journalist(user_id: int):
     return True
 
 def demote_journalist(user_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE users SET is_journalist = 0 WHERE id = ?", (user_id,))
     conn.commit()
@@ -218,7 +219,7 @@ def demote_journalist(user_id: int):
     return True
 
 def update_user_email(user_id: int, new_email: str):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     try:
         c.execute("UPDATE users SET email = ? WHERE id = ?", (new_email, user_id))
@@ -230,7 +231,7 @@ def update_user_email(user_id: int, new_email: str):
         return False
 
 def update_user_password(user_id: int, new_password: str):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     try:
         password_hash = hash_password(new_password)
@@ -243,7 +244,7 @@ def update_user_password(user_id: int, new_password: str):
         return False
 
 def save_history(user_id, session_id, question, verdict, confidence, explanation, is_guest=False, guest_id=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""INSERT INTO history (user_id, session_id, question, verdict, confidence, explanation, deleted, is_guest, guest_id) 
                 VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)""", 
@@ -252,7 +253,7 @@ def save_history(user_id, session_id, question, verdict, confidence, explanation
     conn.close()
 
 def get_user_history(user_id, session_id, search_term=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     if search_term:
         c.execute("""SELECT id, question, verdict, confidence, explanation, created_at 
@@ -271,7 +272,7 @@ def get_user_history(user_id, session_id, search_term=None):
     return history
 
 def delete_history_entry_user(history_id: int, user_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE history SET deleted = 1 WHERE id = ? AND user_id = ?", (history_id, user_id))
     conn.commit()
@@ -280,7 +281,7 @@ def delete_history_entry_user(history_id: int, user_id: int):
     return affected > 0
 
 def delete_all_user_history_user(user_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE history SET deleted = 1 WHERE user_id = ?", (user_id,))
     conn.commit()
@@ -289,7 +290,7 @@ def delete_all_user_history_user(user_id: int):
     return affected
 
 def get_all_history_for_admin(search_term=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     if search_term:
         c.execute("""SELECT h.id, 
@@ -316,7 +317,7 @@ def get_all_history_for_admin(search_term=None):
     return history
 
 def get_user_history_for_admin(user_id, search_term=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     if search_term:
         c.execute("""SELECT id, question, verdict, confidence, explanation, created_at, deleted 
@@ -335,14 +336,14 @@ def get_user_history_for_admin(user_id, search_term=None):
     return history
 
 def toggle_user_status(user_id: int, is_active: bool):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE users SET is_active = ? WHERE id = ?", (1 if is_active else 0, user_id))
     conn.commit()
     conn.close()
 
 def delete_user(user_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("DELETE FROM history WHERE user_id = ?", (user_id,))
     c.execute("DELETE FROM chat_sessions WHERE user_id = ?", (user_id,))
@@ -351,7 +352,7 @@ def delete_user(user_id: int):
     conn.close()
 
 def get_stats():
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT COUNT(*) FROM users WHERE is_admin = 0 AND is_journalist = 0")
     total_users = c.fetchone()[0]
@@ -386,7 +387,7 @@ def get_stats():
 
 # ==================== CUSTOM FACTS FUNCTIONS ====================
 def get_all_facts():
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""SELECT f.id, f.claim, f.verdict, f.confidence, f.explanation, f.source, f.created_at,
                  u.username as created_by_username
@@ -398,7 +399,7 @@ def get_all_facts():
     return facts
 
 def get_fact_by_id(fact_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""SELECT f.id, f.claim, f.verdict, f.confidence, f.explanation, f.source, f.created_at,
                  u.username as created_by_username
@@ -410,7 +411,7 @@ def get_fact_by_id(fact_id: int):
     return fact
 
 def get_fact_by_claim(claim: str):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id, claim, verdict, confidence, explanation, source, created_by FROM custom_facts WHERE LOWER(claim) = LOWER(?)", (claim,))
     fact = c.fetchone()
@@ -421,7 +422,7 @@ def get_fact_by_claim(claim: str):
     return fact
 
 def get_facts_by_journalist(journalist_id: int):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""SELECT f.id, f.claim, f.verdict, f.confidence, f.explanation, f.source, f.created_at,
                  u.username as created_by_username
@@ -434,7 +435,7 @@ def get_facts_by_journalist(journalist_id: int):
     return facts
 
 def get_fact_stats_by_journalist():
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""SELECT u.id, u.username, COUNT(f.id) as fact_count,
                  SUM(CASE WHEN f.verdict = 'True' THEN 1 ELSE 0 END) as true_count,
@@ -450,7 +451,7 @@ def get_fact_stats_by_journalist():
     return stats
 
 def add_fact(claim, verdict, confidence, explanation, source, created_by):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     try:
         c.execute("""INSERT INTO custom_facts (claim, verdict, confidence, explanation, source, created_by) 
@@ -464,7 +465,7 @@ def add_fact(claim, verdict, confidence, explanation, source, created_by):
         return None
 
 def update_fact(fact_id, claim, verdict, confidence, explanation, source):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""UPDATE custom_facts 
                 SET claim = ?, verdict = ?, confidence = ?, explanation = ?, source = ?, updated_at = CURRENT_TIMESTAMP
@@ -474,7 +475,7 @@ def update_fact(fact_id, claim, verdict, confidence, explanation, source):
     return True
 
 def delete_fact(fact_id):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("DELETE FROM custom_facts WHERE id = ?", (fact_id,))
     conn.commit()
@@ -486,7 +487,7 @@ def delete_fact(fact_id):
 def create_journalist_request(user_id, full_name, media_outlet, job_title, professional_email, 
                               published_articles=None, press_card_url=None, 
                               id_document_url=None, selfie_url=None, additional_info=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     try:
         c.execute("""INSERT INTO journalist_requests 
@@ -505,7 +506,7 @@ def create_journalist_request(user_id, full_name, media_outlet, job_title, profe
         return None
 
 def get_journalist_requests(status=None, user_id=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     if status and status != 'all' and user_id:
         c.execute("""SELECT jr.*, u.username, u.email 
@@ -535,7 +536,7 @@ def get_journalist_requests(status=None, user_id=None):
     return requests
 
 def get_journalist_request(request_id):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""SELECT jr.*, u.username, u.email 
                 FROM journalist_requests jr
@@ -546,7 +547,7 @@ def get_journalist_request(request_id):
     return request
 
 def update_journalist_request_status(request_id, status, admin_notes=None):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     try:
         c.execute("""UPDATE journalist_requests 
@@ -562,7 +563,7 @@ def update_journalist_request_status(request_id, status, admin_notes=None):
         return False
 
 def has_pending_request(user_id):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id FROM journalist_requests WHERE user_id = ? AND status = 'pending'", (user_id,))
     result = c.fetchone()
@@ -570,7 +571,7 @@ def has_pending_request(user_id):
     return result is not None
 
 def get_journalist_request_for_user(user_id):
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("""SELECT * FROM journalist_requests 
                 WHERE user_id = ? 
@@ -1839,7 +1840,7 @@ def user_dashboard(request: Request, current_user: dict = Depends(get_current_us
 
     search_query = request.query_params.get("search", "")
 
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT id FROM chat_sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1", (current_user["id"],))
     session = c.fetchone()
@@ -2030,7 +2031,7 @@ async def user_api_verify(request: Request, current_user: dict = Depends(get_cur
     text = data.get("text", "")
     session_id = data.get("session_id", None)
     if not session_id:
-        conn = sqlite3.connect("factcheck.db")
+        conn = sqlite3.connect(DB_PATH)
         c = conn.cursor()
         c.execute("INSERT INTO chat_sessions (user_id, title) VALUES (?, ?)", (current_user["id"], text[:50]))
         session_id = c.lastrowid
@@ -2042,7 +2043,7 @@ async def user_api_verify(request: Request, current_user: dict = Depends(get_cur
         save_history(current_user["id"], session_id, text, result["verdict"], result["confidence"], result["explanation"])
         result["session_id"] = session_id
         return result
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT question, verdict, explanation FROM history WHERE user_id = ? AND session_id = ? ORDER BY id DESC LIMIT 10", (current_user["id"], session_id))
     previous_messages = c.fetchall()
@@ -2989,7 +2990,7 @@ def admin_dashboard(request: Request, admin: dict = Depends(require_admin)):
     all_history = get_all_history_for_admin(search_query if search_query else None)
     journalist_stats = get_fact_stats_by_journalist()
 
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("SELECT COUNT(*) FROM users WHERE is_active=1 AND is_admin=0")
     active_users = c.fetchone()[0]
@@ -3677,7 +3678,7 @@ async def admin_add_journalist_note(request_id: int, request: Request, admin: di
     data = await request.json()
     admin_notes = data.get("admin_notes", "")
     
-    conn = sqlite3.connect("factcheck.db")
+    conn = sqlite3.connect(DB_PATH)
     c = conn.cursor()
     c.execute("UPDATE journalist_requests SET admin_notes = ? WHERE id = ?", (admin_notes, request_id))
     conn.commit()
